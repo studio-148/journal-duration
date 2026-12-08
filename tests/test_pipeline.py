@@ -107,6 +107,15 @@ def test_end_to_end():
         fake.fetched = []
         arts, st = collect.run(client=fake, journals=journals, today=dt.date(2026, 11, 20), log=lambda *_: None)
         assert fake.fetched == ["A_new"], fake.fetched
+        n_all = len(arts)
+
+        # 시험 실행(앞 1개 저널만)이어도 나머지 저널의 캐시·상태는 보존되어야 함
+        C.LIMIT_JOURNALS = 1
+        try:
+            arts_l, st_l = collect.run(client=fake, journals=journals, today=dt.date(2026, 11, 20), log=lambda *_: None)
+        finally:
+            C.LIMIT_JOURNALS = 0
+        assert len(arts_l) == n_all and set(st_l["jid"]) == set(journals["jid"]), (len(arts_l), n_all)
 
         meta, out = aggregate.run(journals=journals, articles=arts, status=st)
         A, B, Cj = out

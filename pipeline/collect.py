@@ -94,11 +94,22 @@ def run(client=None, journals=None, today=None, log=print):
     merged = pd.concat([cache, new_df], ignore_index=True)
     merged = merged[merged["pmid"].isin(current.keys())].drop_duplicates("pmid", keep="last")
     merged["jid"] = merged["pmid"].map(current)
+    st = pd.DataFrame(status)
+    st["checked_at"] = today.isoformat()
+
+    # 시험 실행(LIMIT_JOURNALS)일 때는 이번에 조회하지 않은 저널의 캐시·상태를 그대로 보존
+    # (보존하지 않으면 시험 실행 한 번에 전체 캐시와 웹 데이터가 시험 대상 저널만 남게 됨)
+    if C.LIMIT_JOURNALS:
+        done = set(journals["jid"])
+        if "jid" in cache.columns:
+            merged = pd.concat([cache[~cache["jid"].isin(done) & ~cache["pmid"].isin(merged["pmid"])], merged],
+                               ignore_index=True)
+        if C.STATUS_CACHE.exists():
+            old = pd.read_csv(C.STATUS_CACHE, dtype=str).fillna("")
+            st = pd.concat([old[~old["jid"].isin(done)], st.astype(str)], ignore_index=True)
 
     C.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     merged.to_csv(C.ARTICLES_CACHE, index=False, compression="gzip")
-    st = pd.DataFrame(status)
-    st["checked_at"] = today.isoformat()
     st.to_csv(C.STATUS_CACHE, index=False)
     n_err = (st["error"] != "").sum()
     log(f"완료: 논문 {len(merged):,}편 저장, 검색 오류 저널 {n_err}개")
