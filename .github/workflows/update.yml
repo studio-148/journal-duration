@@ -45,7 +45,10 @@ jobs:
       - name: 이전 캐시 내려받기 (없으면 첫 실행 = 전체 수집)
         run: |
           mkdir -p data/cache
-          gh release download data-cache -D data/cache --clobber || echo "캐시 없음 → 전체 수집"
+          gh release download data-cache -D data/cache --clobber || \
+            gh release download data-cache -R helsinki-cloud/journal-duration -D data/cache --clobber || \
+            echo "캐시 없음 → 전체 수집"
+          # ↑ 이 저장소에 캐시가 아직 없으면(첫 실행) 원본 저장소의 공개 캐시로 이어서 수집
 
       - name: 수집 (PubMed)
         run: python -m pipeline.collect
